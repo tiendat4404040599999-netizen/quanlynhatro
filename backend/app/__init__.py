@@ -1,0 +1,1 @@
+"""SmartRent Backend Application Package."""
