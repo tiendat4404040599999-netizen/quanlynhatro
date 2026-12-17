@@ -15,19 +15,20 @@ import {
   DataTable,
   type DataTableColumn,
   Modal,
+  ProtectedImage,
   StatusBadge,
   useToast,
 } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import { extractApiErrorMessage, resolveMediaUrl } from "@/services/api";
+import { extractApiErrorMessage } from "@/services/api";
 import { tenantService } from "@/services/tenantService";
 import { uploadService } from "@/services/uploadService";
 import { useAuth } from "@/stores/authStore";
 import type {
   TemporaryResidenceStatus,
-  TenantCreateResult,
   TenantItem,
 } from "@/types/domain";
+import { generateTempPassword } from "@/utils/formatters";
 
 interface TenantFormState {
   full_name: string;
@@ -79,9 +80,11 @@ export function TenantsPage() {
   const [saving, setSaving] = useState(false);
 
   // Created Credentials Modal
-  const [createdCredentials, setCreatedCredentials] = useState<
-    TenantCreateResult["initial_credentials"] | null
-  >(null);
+  const [createdCredentials, setCreatedCredentials] = useState<{
+    email: string;
+    password: string;
+    role: string;
+  } | null>(null);
   const [copied, setCopied] = useState(false);
 
   // CCCD Lightbox Modal
@@ -178,11 +181,12 @@ export function TenantsPage() {
         toast.success(`Đã cập nhật hồ sơ ${formState.full_name}`);
         setModalOpen(false);
       } else {
+        const clientPassword = formState.password.trim() || generateTempPassword();
         const created = await tenantService.createTenant({
           full_name: formState.full_name.trim(),
           email: formState.email.trim(),
           phone: formState.phone.trim() || null,
-          password: formState.password.trim() || null,
+          password: clientPassword,
           id_card_number: formState.id_card_number.trim(),
           id_card_front_url: formState.id_card_front_url.trim() || null,
           id_card_back_url: formState.id_card_back_url.trim() || null,
@@ -195,7 +199,11 @@ export function TenantsPage() {
         toast.success(`Đã tạo hồ sơ khách thuê ${created.full_name}`);
         setModalOpen(false);
         setCopied(false);
-        setCreatedCredentials(created.initial_credentials);
+        setCreatedCredentials({
+          email: created.initial_credentials.email,
+          password: clientPassword,
+          role: created.initial_credentials.role,
+        });
       }
       await loadTenants();
     } catch (err: unknown) {
@@ -425,13 +433,15 @@ export function TenantsPage() {
             {!editingTenant ? (
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-foreground">
-                  Mật khẩu (bỏ trống = 123456)
+                  Mật khẩu (bỏ trống để tự sinh ngẫu nhiên)
                 </label>
                 <input
                   type="text"
+                  minLength={6}
+                  maxLength={128}
                   value={formState.password}
                   onChange={(e) => setFormState((p) => ({ ...p, password: e.target.value }))}
-                  placeholder="Mặc định 123456"
+                  placeholder="Tự sinh ngẫu nhiên nếu để trống"
                   className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
                 />
               </div>
@@ -621,8 +631,8 @@ export function TenantsPage() {
             <div className="space-y-2">
               <p className="text-xs font-semibold text-foreground">Mặt trước</p>
               {lightboxTenant.id_card_front_url ? (
-                <img
-                  src={resolveMediaUrl(lightboxTenant.id_card_front_url)}
+                <ProtectedImage
+                  src={lightboxTenant.id_card_front_url}
                   alt="CCCD mặt trước"
                   className="max-h-96 w-full rounded-lg border border-border bg-slate-100 object-contain"
                 />
@@ -636,8 +646,8 @@ export function TenantsPage() {
             <div className="space-y-2">
               <p className="text-xs font-semibold text-foreground">Mặt sau</p>
               {lightboxTenant.id_card_back_url ? (
-                <img
-                  src={resolveMediaUrl(lightboxTenant.id_card_back_url)}
+                <ProtectedImage
+                  src={lightboxTenant.id_card_back_url}
                   alt="CCCD mặt sau"
                   className="max-h-96 w-full rounded-lg border border-border bg-slate-100 object-contain"
                 />

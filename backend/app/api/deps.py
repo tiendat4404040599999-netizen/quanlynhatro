@@ -3,12 +3,13 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.exceptions import ForbiddenException, UnauthorizedException
 from app.core.security import UserRole, decode_token
-from app.models.user import User
+from app.models.user import RevokedToken, User
 
 DBSession = Annotated[Session, Depends(get_db)]
 
@@ -43,6 +44,12 @@ def get_current_user(
 
     if payload.get("type") != "access":
         raise UnauthorizedException("Loại token không hợp lệ, yêu cầu access token")
+
+    jti = payload.get("jti")
+    if isinstance(jti, str) and jti:
+        is_revoked = db.scalar(select(RevokedToken.id).where(RevokedToken.jti == jti))
+        if is_revoked is not None:
+            raise UnauthorizedException("Phiên đăng nhập đã được đăng xuất, vui lòng đăng nhập lại")
 
     sub = payload.get("sub")
     if sub is None:

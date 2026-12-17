@@ -1,7 +1,12 @@
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.exceptions import BadRequestException, ConflictException, NotFoundException
+from app.core.exceptions import (
+    BadRequestException,
+    ConflictException,
+    ForbiddenException,
+    NotFoundException,
+)
 from app.core.security import hash_password
 from app.models.billing import Invoice
 from app.models.enums import ContractStatus, TemporaryResidenceStatus, UserRole
@@ -15,7 +20,7 @@ from app.schemas.tenant import (
     TenantOut,
     TenantUpdateRequest,
 )
-from app.services.access_control import get_accessible_property_ids
+from app.services.access_control import get_accessible_property_ids, verify_property_access
 from app.utils.audit import log_audit
 
 
@@ -76,6 +81,42 @@ def _get_tenant_or_404(db: Session, tenant_id: int) -> Tenant:
     return tenant
 
 
+def _verify_tenant_access(
+    db: Session,
+    current_user: User,
+    tenant_id: int,
+    *,
+    require_write: bool = False,
+) -> None:
+    """Enforce property-scoped access control for STAFF on tenant profiles (anti-IDOR)."""
+    accessible_ids = get_accessible_property_ids(db, current_user)
+    if accessible_ids is None:
+        return  # LANDLORD has global access
+
+    if not accessible_ids:
+        raise ForbiddenException("Nhân viên chưa được phân công khu trọ để truy cập khách thuê")
+
+    contract_prop_ids = list(
+        db.scalars(
+            select(Room.property_id)
+            .join(Contract, Contract.room_id == Room.id)
+            .where(Contract.tenant_id == tenant_id)
+            .distinct()
+        ).all()
+    )
+    accessible_set = set(accessible_ids)
+    matched_props = [pid for pid in contract_prop_ids if pid in accessible_set]
+
+    if contract_prop_ids and not matched_props:
+        raise ForbiddenException(
+            "Nhân viên không có quyền truy cập hồ sơ khách thuê thuộc khu trọ khác"
+        )
+
+    if require_write:
+        target_prop_id = matched_props[0] if matched_props else accessible_ids[0]
+        verify_property_access(db, current_user, target_prop_id, required_permission="manage_rooms")
+
+
 def list_tenants(
     db: Session,
     current_user: User,
@@ -87,6 +128,8 @@ def list_tenants(
     page_size: int = 20,
 ) -> tuple[list[TenantOut], int]:
     accessible_ids = get_accessible_property_ids(db, current_user)
+    if accessible_ids is not None and not accessible_ids:
+        return [], 0
 
     stmt = select(Tenant).join(User, User.id == Tenant.user_id).options(joinedload(Tenant.user))
     count_stmt = select(Tenant.id).join(User, User.id == Tenant.user_id)
@@ -142,8 +185,9 @@ def list_tenants(
     return [_to_tenant_out(t, active_contracts.get(t.id)) for t in tenants], total
 
 
-def get_tenant_detail(db: Session, tenant_id: int) -> TenantOut:
+def get_tenant_detail(db: Session, current_user: User, tenant_id: int) -> TenantOut:
     tenant = _get_tenant_or_404(db, tenant_id)
+    _verify_tenant_access(db, current_user, tenant.id, require_write=False)
     active_contracts = _load_active_contract_by_tenant(db, [tenant.id])
     return _to_tenant_out(tenant, active_contracts.get(tenant.id))
 
@@ -154,6 +198,12 @@ def create_tenant(
     payload: TenantCreateRequest,
     ip_address: str | None = None,
 ) -> TenantCreateOut:
+    accessible_ids = get_accessible_property_ids(db, current_user)
+    if accessible_ids is not None:
+        if not accessible_ids:
+            raise ForbiddenException("Nhân viên chưa được phân công khu trọ để tạo khách thuê")
+        verify_property_access(db, current_user, accessible_ids[0], required_permission="manage_rooms")
+
     if db.scalar(select(User).where(User.email == payload.email)) is not None:
         raise ConflictException(f"Email '{payload.email}' đã tồn tại trên hệ thống")
 
@@ -161,12 +211,10 @@ def create_tenant(
     if db.scalar(select(Tenant).where(Tenant.id_card_number == id_card_clean)) is not None:
         raise ConflictException(f"Số CCCD '{id_card_clean}' đã được đăng ký cho khách thuê khác")
 
-    plain_password = payload.password or "123456"
-
     user = User(
         email=payload.email,
         phone=payload.phone,
-        password_hash=hash_password(plain_password),
+        password_hash=hash_password(payload.password),
         full_name=payload.full_name.strip(),
         role=UserRole.TENANT,
         is_active=True,
@@ -211,7 +259,6 @@ def create_tenant(
         **base_out.model_dump(),
         initial_credentials=TenantCredentialsOut(
             email=user.email,
-            password=plain_password,
             role=UserRole.TENANT,
         ),
     )
@@ -225,6 +272,7 @@ def update_tenant(
     ip_address: str | None = None,
 ) -> TenantOut:
     tenant = _get_tenant_or_404(db, tenant_id)
+    _verify_tenant_access(db, current_user, tenant.id, require_write=True)
     user = tenant.user
     update_data = payload.model_dump(exclude_unset=True)
 
@@ -270,7 +318,7 @@ def update_tenant(
         )
         db.commit()
 
-    return get_tenant_detail(db, tenant.id)
+    return get_tenant_detail(db, current_user, tenant.id)
 
 
 def delete_tenant(
@@ -280,6 +328,7 @@ def delete_tenant(
     ip_address: str | None = None,
 ) -> None:
     tenant = _get_tenant_or_404(db, tenant_id)
+    _verify_tenant_access(db, current_user, tenant.id, require_write=True)
     has_contracts = int(
         db.scalar(select(func.count(Contract.id)).where(Contract.tenant_id == tenant.id)) or 0
     )

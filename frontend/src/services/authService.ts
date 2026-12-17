@@ -10,6 +10,12 @@ export const authService = {
     return data.data;
   },
 
+  async logout(refreshToken: string | null): Promise<void> {
+    await api.post("/auth/logout", {
+      refresh_token: refreshToken || null,
+    });
+  },
+
   async getMe(): Promise<UserProfile> {
     const { data } = await api.get<ApiResponse<UserProfile>>("/auth/me");
     return data.data;

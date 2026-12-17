@@ -1,10 +1,15 @@
-from fastapi import APIRouter
+from typing import Annotated
 
-from app.api.deps import ClientIP, CurrentUser, DBSession
+from fastapi import APIRouter, Body, Depends
+from fastapi.security import HTTPAuthorizationCredentials
+
+from app.api.deps import ClientIP, CurrentUser, DBSession, bearer_scheme
+from app.core.rate_limit import rate_limit
 from app.schemas.auth import (
     AccessTokenResponse,
     ChangePasswordRequest,
     LoginRequest,
+    LogoutRequest,
     RefreshTokenRequest,
     TokenResponse,
     UpdateProfileRequest,
@@ -20,11 +25,34 @@ router = APIRouter(prefix="/auth", tags=["Authentication & Profile"])
 @router.post(
     "/login",
     response_model=ApiResponse[TokenResponse],
+    dependencies=[Depends(rate_limit("login", max_requests=20, window_seconds=60))],
     summary="Đăng nhập hệ thống và nhận cặp Access / Refresh Token",
 )
 def login(payload: LoginRequest, db: DBSession, ip_address: ClientIP) -> ApiResponse[TokenResponse]:
     result = auth_service.authenticate_and_login(db, payload, ip_address=ip_address)
     return ok(result, message="Đăng nhập thành công")
+
+
+@router.post(
+    "/logout",
+    response_model=ApiResponse[dict[str, bool]],
+    summary="Đăng xuất và thu hồi Access / Refresh Token hiện tại",
+)
+def logout(
+    current_user: CurrentUser,
+    db: DBSession,
+    ip_address: ClientIP,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+    payload: LogoutRequest = Body(default_factory=LogoutRequest),
+) -> ApiResponse[dict[str, bool]]:
+    auth_service.logout_session(
+        db,
+        current_user,
+        access_token=credentials.credentials if credentials else None,
+        payload=payload,
+        ip_address=ip_address,
+    )
+    return ok({"logged_out": True}, message="Đăng xuất và thu hồi phiên thành công")
 
 
 @router.post(

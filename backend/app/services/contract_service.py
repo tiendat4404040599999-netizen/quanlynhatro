@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.exceptions import BadRequestException, ConflictException, NotFoundException
@@ -37,9 +37,10 @@ def compute_expiry_status(end_date: date, current_status: ContractStatus, today:
 
 def _to_contract_out(contract: Contract, today: date | None = None) -> ContractOut:
     ref_today = today or date.today()
+    effective_status = compute_expiry_status(contract.end_date, contract.status, ref_today)
     days_left = (contract.end_date - ref_today).days
     is_expiring = (
-        contract.status in (ContractStatus.ACTIVE, ContractStatus.EXPIRING_SOON)
+        effective_status in (ContractStatus.ACTIVE, ContractStatus.EXPIRING_SOON)
         and 0 <= days_left < EXPIRING_WARNING_DAYS
     )
     room = contract.room
@@ -67,7 +68,7 @@ def _to_contract_out(contract: Contract, today: date | None = None) -> ContractO
         water_price=contract.water_price,
         service_fees_json=contract.service_fees_json,
         handover_assets_json=contract.handover_assets_json,
-        status=contract.status,
+        status=effective_status,
         days_until_expiry=days_left,
         is_expiring_soon=is_expiring,
         notes=contract.notes,
@@ -88,17 +89,6 @@ def _load_contract_or_404(db: Session, contract_id: int) -> Contract:
     if contract is None:
         raise NotFoundException("Không tìm thấy hợp đồng yêu cầu")
     return contract
-
-
-def _sync_contract_flags_in_memory_and_db(db: Session, contracts: list[Contract], today: date) -> None:
-    dirty = False
-    for contract in contracts:
-        new_status = compute_expiry_status(contract.end_date, contract.status, today)
-        if new_status != contract.status:
-            contract.status = new_status
-            dirty = True
-    if dirty:
-        db.commit()
 
 
 def list_contracts(
@@ -123,13 +113,6 @@ def list_contracts(
             return [], 0
 
     today = date.today()
-    # Sync statuses for active/expiring contracts in scope before filtering
-    sync_stmt = select(Contract).join(Room, Room.id == Contract.room_id).where(
-        Contract.status.in_([ContractStatus.ACTIVE, ContractStatus.EXPIRING_SOON])
-    )
-    if accessible_ids is not None:
-        sync_stmt = sync_stmt.where(Room.property_id.in_(accessible_ids))
-    _sync_contract_flags_in_memory_and_db(db, list(db.scalars(sync_stmt).all()), today)
 
     stmt = (
         select(Contract)
@@ -161,8 +144,30 @@ def list_contracts(
         count_stmt = count_stmt.where(Contract.tenant_id == tenant_id)
 
     if status is not None:
-        stmt = stmt.where(Contract.status == status)
-        count_stmt = count_stmt.where(Contract.status == status)
+        soon_cutoff = date.fromordinal(today.toordinal() + EXPIRING_WARNING_DAYS)
+        if status == ContractStatus.EXPIRING_SOON:
+            cond_status = and_(
+                Contract.status.in_([ContractStatus.ACTIVE, ContractStatus.EXPIRING_SOON]),
+                Contract.end_date >= today,
+                Contract.end_date < soon_cutoff,
+            )
+        elif status == ContractStatus.EXPIRED:
+            cond_status = or_(
+                Contract.status == ContractStatus.EXPIRED,
+                and_(
+                    Contract.status.in_([ContractStatus.ACTIVE, ContractStatus.EXPIRING_SOON]),
+                    Contract.end_date < today,
+                ),
+            )
+        elif status == ContractStatus.ACTIVE:
+            cond_status = and_(
+                Contract.status.in_([ContractStatus.ACTIVE, ContractStatus.EXPIRING_SOON]),
+                Contract.end_date >= soon_cutoff,
+            )
+        else:
+            cond_status = Contract.status == status
+        stmt = stmt.where(cond_status)
+        count_stmt = count_stmt.where(cond_status)
 
     if expiring_within_days is not None:
         cutoff = date.fromordinal(today.toordinal() + expiring_within_days)
@@ -197,7 +202,6 @@ def get_contract_detail(db: Session, current_user: User, contract_id: int) -> Co
     contract = _load_contract_or_404(db, contract_id)
     verify_property_access(db, current_user, contract.room.property_id)
     today = date.today()
-    _sync_contract_flags_in_memory_and_db(db, [contract], today)
     return _to_contract_out(contract, today)
 
 

@@ -10,11 +10,10 @@ class TenantCreateRequest(BaseModel):
     full_name: str = Field(min_length=2, max_length=150, examples=["Trần Minh Khôi"])
     email: NormalizedEmail = Field(examples=["khachthue6@smartrent.vn"])
     phone: str | None = Field(default=None, max_length=20, examples=["0915666777"])
-    password: str | None = Field(
-        default=None,
+    password: str = Field(
         min_length=6,
         max_length=128,
-        description="Bỏ trống để hệ thống cấp mật khẩu mặc định (123456)",
+        description="Mật khẩu đăng nhập ban đầu cho khách thuê (tối thiểu 6 ký tự, client tự sinh hoặc nhập tay)",
     )
     id_card_number: str = Field(min_length=9, max_length=20, examples=["036099008899"])
     id_card_front_url: str | None = Field(default=None, max_length=500)
@@ -42,7 +41,6 @@ class TenantUpdateRequest(BaseModel):
 
 class TenantCredentialsOut(BaseModel):
     email: str
-    password: str
     role: UserRole = UserRole.TENANT
 
 

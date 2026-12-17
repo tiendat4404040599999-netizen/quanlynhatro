@@ -1,8 +1,10 @@
 import json
 from typing import Any
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_DEV_DEFAULT_SECRET = "smartrent-dev-secret-key-change-in-production-min-32-chars"
 
 
 class Settings(BaseSettings):
@@ -22,7 +24,7 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str = "sqlite:///./smartrent.db"
 
-    SECRET_KEY: str = "smartrent-dev-secret-key-change-in-production-min-32-chars"
+    SECRET_KEY: str = _DEV_DEFAULT_SECRET
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
@@ -33,6 +35,16 @@ class Settings(BaseSettings):
         "http://localhost:3000",
     ]
     UPLOAD_DIR: str = "uploads"
+
+    @model_validator(mode="after")
+    def validate_production_security(self) -> "Settings":
+        env_lower = self.ENVIRONMENT.strip().lower()
+        if env_lower not in {"development", "dev", "test", "testing"}:
+            if not self.SECRET_KEY or self.SECRET_KEY == _DEV_DEFAULT_SECRET or len(self.SECRET_KEY) < 32:
+                raise ValueError(
+                    "SECRET_KEY phải được cấu hình riêng qua biến môi trường (>= 32 ký tự) khi chạy ngoài môi trường development/test"
+                )
+        return self
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod

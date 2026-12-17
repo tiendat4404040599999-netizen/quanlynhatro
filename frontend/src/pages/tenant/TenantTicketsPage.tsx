@@ -17,12 +17,13 @@ import {
 import {
   Modal,
   PageSkeleton,
+  ProtectedImage,
   StatusBadge,
   useToast,
 } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { extractApiErrorMessage, resolveMediaUrl } from "@/services/api";
+import { extractApiErrorMessage } from "@/services/api";
 import { tenantPortalService } from "@/services/tenantPortalService";
 import { uploadService } from "@/services/uploadService";
 import type {
@@ -409,23 +410,20 @@ export function TenantTicketsPage() {
                   {/* Attached Images */}
                   {ticket.images_json.length > 0 ? (
                     <div className="flex flex-wrap gap-2">
-                      {ticket.images_json.map((imgUrl, idx) => {
-                        const fullUrl = resolveMediaUrl(imgUrl);
-                        return (
-                          <button
-                            key={`${ticket.id}-img-${idx}`}
-                            type="button"
-                            onClick={() => setPreviewImageUrl(fullUrl)}
-                            className="overflow-hidden rounded-lg border border-border transition-opacity hover:opacity-90"
-                          >
-                            <img
-                              src={fullUrl}
-                              alt={`Ảnh đính kèm ${idx + 1}`}
-                              className="h-20 w-24 object-cover"
-                            />
-                          </button>
-                        );
-                      })}
+                      {ticket.images_json.map((imgUrl, idx) => (
+                        <button
+                          key={`${ticket.id}-img-${idx}`}
+                          type="button"
+                          onClick={() => setPreviewImageUrl(imgUrl)}
+                          className="overflow-hidden rounded-lg border border-border transition-opacity hover:opacity-90"
+                        >
+                          <ProtectedImage
+                            src={imgUrl}
+                            alt={`Ảnh đính kèm ${idx + 1}`}
+                            className="h-20 w-24 object-cover"
+                          />
+                        </button>
+                      ))}
                     </div>
                   ) : null}
 
@@ -657,8 +655,8 @@ export function TenantTicketsPage() {
                     key={`${url}-${index}`}
                     className="relative overflow-hidden rounded-lg border border-border"
                   >
-                    <img
-                      src={resolveMediaUrl(url)}
+                    <ProtectedImage
+                      src={url}
                       alt={`Ảnh đã chọn ${index + 1}`}
                       className="h-20 w-24 object-cover"
                     />
@@ -699,7 +697,7 @@ export function TenantTicketsPage() {
         title="Ảnh đính kèm yêu cầu hỗ trợ"
       >
         {previewImageUrl ? (
-          <img
+          <ProtectedImage
             src={previewImageUrl}
             alt="Xem chi tiết ảnh đính kèm"
             className="mx-auto max-h-[70vh] rounded-lg object-contain"

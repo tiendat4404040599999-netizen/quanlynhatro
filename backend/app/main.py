@@ -1,11 +1,11 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 
 from app.api.v1.router import api_router
+from app.api.v1.uploads import media_router
 from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
 
@@ -36,21 +36,12 @@ def create_application() -> FastAPI:
         allow_headers=["*"],
     )
 
-    @application.middleware("http")
-    async def secure_static_uploads_headers(request: Request, call_next):
-        response = await call_next(request)
-        if request.url.path.startswith("/uploads/"):
-            response.headers["X-Content-Type-Options"] = "nosniff"
-            response.headers["Content-Security-Policy"] = "default-src 'none'; img-src 'self'"
-        return response
-
     register_exception_handlers(application)
 
-    upload_path = Path(settings.UPLOAD_DIR)
-    upload_path.mkdir(parents=True, exist_ok=True)
-    application.mount("/uploads", StaticFiles(directory=str(upload_path)), name="uploads")
-
+    Path(settings.UPLOAD_DIR).mkdir(parents=True, exist_ok=True)
     application.include_router(api_router, prefix=settings.API_V1_STR)
+    # Authenticated media serving at /uploads/{folder}/{filename} (replaces public StaticFiles)
+    application.include_router(media_router)
     return application
 
 

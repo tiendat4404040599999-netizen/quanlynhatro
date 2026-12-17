@@ -35,3 +35,10 @@ export function formatMonthVN(monthStr: string): string {
   }
   return monthStr;
 }
+
+export function generateTempPassword(length = 10): string {
+  const charset = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => charset[b % charset.length]).join("");
+}

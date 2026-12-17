@@ -131,6 +131,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(() => {
+    const refresh = getRefreshToken();
+    if (getAccessToken() || refresh) {
+      void authService.logout(refresh).catch(() => {
+        // Ignore network/expired token errors while clearing local session
+      });
+    }
     clearAuthStorage();
     setUser(null);
     setProperties([]);

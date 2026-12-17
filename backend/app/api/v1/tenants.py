@@ -79,9 +79,9 @@ def create_tenant(
 def get_tenant(
     tenant_id: int,
     db: DBSession,
-    _current_user: AdminOrStaff,
+    current_user: AdminOrStaff,
 ) -> ApiResponse[TenantOut]:
-    tenant = tenant_service.get_tenant_detail(db, tenant_id)
+    tenant = tenant_service.get_tenant_detail(db, current_user, tenant_id)
     return ok(tenant, message="Lấy thông tin khách thuê thành công")
 
 

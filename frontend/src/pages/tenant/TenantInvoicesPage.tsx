@@ -27,12 +27,13 @@ import {
   CurrencyDisplay,
   Modal,
   PageSkeleton,
+  ProtectedImage,
   StatusBadge,
   useToast,
 } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { extractApiErrorMessage, resolveMediaUrl } from "@/services/api";
+import { extractApiErrorMessage } from "@/services/api";
 import { tenantPortalService } from "@/services/tenantPortalService";
 import { uploadService } from "@/services/uploadService";
 import type {
@@ -563,8 +564,8 @@ export function TenantInvoicesPage() {
                   <p className="mb-2 text-xs font-semibold text-muted-foreground">
                     Ảnh công tơ chốt chỉ số
                   </p>
-                  <img
-                    src={resolveMediaUrl(selectedInvoice.utility_reading.meter_image_url)}
+                  <ProtectedImage
+                    src={selectedInvoice.utility_reading.meter_image_url}
                     alt="Ảnh chỉ số công tơ"
                     className="max-h-40 rounded-lg border border-border object-cover"
                   />
@@ -593,8 +594,8 @@ export function TenantInvoicesPage() {
                       <p className="mb-2 text-xs font-medium text-emerald-800">
                         Biên lai đã tải lên
                       </p>
-                      <img
-                        src={resolveMediaUrl(selectedInvoice.payment_proof_url)}
+                      <ProtectedImage
+                        src={selectedInvoice.payment_proof_url}
                         alt="Biên lai thanh toán"
                         className="mx-auto max-h-52 rounded-lg border border-emerald-200 object-contain"
                       />
@@ -748,8 +749,8 @@ export function TenantInvoicesPage() {
 
                       {proofUrl ? (
                         <div className="flex items-center gap-3 rounded-lg border border-border bg-slate-50 p-2.5">
-                          <img
-                            src={resolveMediaUrl(proofUrl)}
+                          <ProtectedImage
+                            src={proofUrl}
                             alt="Xem trước biên lai"
                             className="h-16 w-16 rounded-md border border-border object-cover"
                           />

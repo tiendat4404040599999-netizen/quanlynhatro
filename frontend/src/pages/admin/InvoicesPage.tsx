@@ -6,11 +6,13 @@ import {
   DataTable,
   type DataTableColumn,
   Modal,
+  ProtectedImage,
+  ProtectedMediaButton,
   StatusBadge,
   useToast,
 } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import { extractApiErrorMessage, resolveMediaUrl } from "@/services/api";
+import { extractApiErrorMessage } from "@/services/api";
 import { contractService } from "@/services/contractService";
 import { invoiceService } from "@/services/invoiceService";
 import { utilityService } from "@/services/utilityService";
@@ -577,18 +579,16 @@ export function InvoicesPage() {
                     <p className="text-xs font-semibold text-indigo-900">
                       Ảnh biên lai khách thuê đã nộp
                     </p>
-                    <a
-                      href={resolveMediaUrl(detailInvoice.payment_proof_url)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="block"
+                    <ProtectedMediaButton
+                      url={detailInvoice.payment_proof_url}
+                      className="block w-full"
                     >
-                      <img
-                        src={resolveMediaUrl(detailInvoice.payment_proof_url)}
+                      <ProtectedImage
+                        src={detailInvoice.payment_proof_url}
                         alt="Biên lai thanh toán"
                         className="max-h-40 w-full rounded-lg border border-border bg-white object-contain"
                       />
-                    </a>
+                    </ProtectedMediaButton>
                   </div>
                 ) : null}
               </div>

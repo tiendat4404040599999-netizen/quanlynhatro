@@ -467,8 +467,11 @@ def test_assets_transfer_condition_audit_and_safe_image_upload(api_client: TestC
     uploaded_url = upload_ok.json()["data"]["url"]
     assert uploaded_url.startswith("/uploads/assets/")
 
-    # Static file serving returns 200 with nosniff security header
-    static_resp = api_client.get(uploaded_url)
+    # Static file serving must require JWT (401 without token, 200 with token + nosniff)
+    unauth_resp = api_client.get(uploaded_url)
+    assert unauth_resp.status_code == 401
+
+    static_resp = api_client.get(uploaded_url, headers=headers)
     assert static_resp.status_code == 200
     assert static_resp.headers.get("x-content-type-options") == "nosniff"
 

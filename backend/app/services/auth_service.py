@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -11,11 +13,12 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
-from app.models.user import User
+from app.models.user import RevokedToken, User
 from app.schemas.auth import (
     AccessTokenResponse,
     ChangePasswordRequest,
     LoginRequest,
+    LogoutRequest,
     RefreshTokenRequest,
     TokenResponse,
     UpdateProfileRequest,
@@ -90,6 +93,13 @@ def refresh_access_token(db: Session, payload: RefreshTokenRequest) -> AccessTok
 
     if claims.get("type") != "refresh":
         raise UnauthorizedException("Loại token không hợp lệ, yêu cầu refresh token")
+
+    jti = claims.get("jti")
+    if not isinstance(jti, str) or not jti:
+        raise UnauthorizedException("Refresh token thiếu mã định danh jti")
+
+    if db.scalar(select(RevokedToken.id).where(RevokedToken.jti == jti)) is not None:
+        raise UnauthorizedException("Refresh token đã bị thu hồi, vui lòng đăng nhập lại")
 
     try:
         user_id = int(claims["sub"])
@@ -170,6 +180,68 @@ def change_my_password(
         entity_type="users",
         entity_id=current_user.id,
         details={"changed": True},
+        ip_address=ip_address,
+    )
+    db.commit()
+
+
+def _revoke_token_claims(db: Session, claims: dict, expected_user_id: int) -> None:
+    jti = claims.get("jti")
+    token_type = str(claims.get("type") or "unknown")
+    exp_ts = claims.get("exp")
+    if not isinstance(jti, str) or not jti:
+        return
+    if db.scalar(select(RevokedToken.id).where(RevokedToken.jti == jti)) is not None:
+        return
+    expires_at = (
+        datetime.fromtimestamp(int(exp_ts), tz=timezone.utc)
+        if isinstance(exp_ts, (int, float))
+        else datetime.now(timezone.utc)
+    )
+    db.add(
+        RevokedToken(
+            jti=jti,
+            token_type=token_type,
+            user_id=expected_user_id,
+            expires_at=expires_at,
+        )
+    )
+
+
+def logout_session(
+    db: Session,
+    current_user: User,
+    *,
+    access_token: str | None,
+    payload: LogoutRequest,
+    ip_address: str | None = None,
+) -> None:
+    if access_token:
+        try:
+            access_claims = decode_token(access_token)
+            if str(access_claims.get("sub")) == str(current_user.id):
+                _revoke_token_claims(db, access_claims, current_user.id)
+        except ValueError:
+            pass
+
+    if payload.refresh_token:
+        try:
+            refresh_claims = decode_token(payload.refresh_token)
+        except ValueError as exc:
+            raise UnauthorizedException("Refresh token không hợp lệ hoặc đã hết hạn") from exc
+        if refresh_claims.get("type") != "refresh":
+            raise UnauthorizedException("Loại token không hợp lệ, yêu cầu refresh token")
+        if str(refresh_claims.get("sub")) != str(current_user.id):
+            raise ForbiddenException("Refresh token không thuộc tài khoản hiện tại")
+        _revoke_token_claims(db, refresh_claims, current_user.id)
+
+    log_audit(
+        db,
+        user=current_user,
+        action="LOGOUT",
+        entity_type="users",
+        entity_id=current_user.id,
+        details={"revoked_refresh": bool(payload.refresh_token)},
         ip_address=ip_address,
     )
     db.commit()

@@ -161,6 +161,7 @@ def test_utilities_batch_invoice_vietqr_and_termination_settlement(
             "full_name": "Lê Minh Khoa",
             "email": "leminhkhoa.test@smartrent.vn",
             "phone": "0988777666",
+            "password": "ClientGenPass#2026",
             "id_card_number": "001099012345",
             "temporary_residence_status": "PENDING",
         },

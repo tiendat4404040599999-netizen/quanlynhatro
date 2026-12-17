@@ -51,6 +51,15 @@ class ConflictException(AppException):
         super().__init__(status.HTTP_409_CONFLICT, "CONFLICT", message, details)
 
 
+class TooManyRequestsException(AppException):
+    def __init__(
+        self,
+        message: str = "Quá nhiều yêu cầu, vui lòng thử lại sau ít phút",
+        details: list[dict[str, str]] | None = None,
+    ) -> None:
+        super().__init__(status.HTTP_429_TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS", message, details)
+
+
 def _error_payload(code: str, message: str, details: list[dict[str, str]] | None = None) -> dict[str, Any]:
     return {
         "success": False,

@@ -30,6 +30,10 @@ class RefreshTokenRequest(BaseModel):
     refresh_token: str = Field(min_length=10)
 
 
+class LogoutRequest(BaseModel):
+    refresh_token: str | None = Field(default=None, min_length=10)
+
+
 class UpdateProfileRequest(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=150)
     phone: str | None = Field(default=None, max_length=20)

@@ -38,6 +38,7 @@ import type {
   TenantItem,
 } from "@/types/domain";
 import { cn } from "@/utils/cn";
+import { generateTempPassword } from "@/utils/formatters";
 
 const WIZARD_STEPS = [
   "1. Chọn phòng",
@@ -219,17 +220,19 @@ export function ContractsPage() {
     try {
       let targetTenantId = selectedTenantId;
       if (quickTenantMode) {
+        const clientPassword = generateTempPassword();
         const createdTenant = await tenantService.createTenant({
           full_name: quickTenantForm.full_name.trim(),
           email: quickTenantForm.email.trim(),
           phone: quickTenantForm.phone.trim() || null,
+          password: clientPassword,
           id_card_number: quickTenantForm.id_card_number.trim(),
           temporary_residence_status: "PENDING",
         });
         targetTenantId = createdTenant.id;
         toast.info(
           `Đã tạo nhanh tài khoản ${createdTenant.initial_credentials.email}`,
-          `Mật khẩu mặc định: ${createdTenant.initial_credentials.password}`,
+          `Mật khẩu tạm thời (lưu lại để bàn giao): ${clientPassword}`,
         );
       }
 

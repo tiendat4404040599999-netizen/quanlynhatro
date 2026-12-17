@@ -73,7 +73,7 @@ def test_tenant_crud_search_filter_and_auto_account_login(
     client, _ = financial_ctx
     headers = _login(client, "chutro@smartrent.vn")
 
-    # Create tenant without explicit password -> defaults to 123456 and returns credentials
+    # Create tenant with client-provided initial password -> response NEVER echoes plaintext password
     create_resp = client.post(
         "/api/v1/tenants",
         headers=headers,
@@ -81,6 +81,7 @@ def test_tenant_crud_search_filter_and_auto_account_login(
             "full_name": "Ngô Gia Bảo",
             "email": "khachthue6@smartrent.vn",
             "phone": "0915666777",
+            "password": "ClientGenPass#2026",
             "id_card_number": "036099008899",
             "hometown": "Tỉnh Ninh Bình",
             "occupation": "Chuyên viên phân tích dữ liệu",
@@ -90,13 +91,13 @@ def test_tenant_crud_search_filter_and_auto_account_login(
     assert create_resp.status_code == 201, create_resp.text
     created = create_resp.json()["data"]
     assert created["initial_credentials"]["email"] == "khachthue6@smartrent.vn"
-    assert created["initial_credentials"]["password"] == "123456"
     assert created["initial_credentials"]["role"] == "TENANT"
+    assert "password" not in created["initial_credentials"]
 
-    # Newly created tenant can log in immediately
+    # Newly created tenant can log in immediately using the client-provided password
     tenant_login = client.post(
         "/api/v1/auth/login",
-        json={"email": "khachthue6@smartrent.vn", "password": "123456"},
+        json={"email": "khachthue6@smartrent.vn", "password": "ClientGenPass#2026"},
     )
     assert tenant_login.status_code == 200
     assert tenant_login.json()["data"]["user"]["role"] == "TENANT"
@@ -146,6 +147,7 @@ def test_full_end_to_end_contract_utilities_vietqr_payment_and_dashboard_flow(
             "full_name": "Hoàng Thanh Tùng",
             "email": "tunght@smartrent.vn",
             "phone": "0919777666",
+            "password": "ClientGenPass#2026",
             "id_card_number": "001095004433",
             "temporary_residence_status": "PENDING",
         },

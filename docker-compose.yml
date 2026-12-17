@@ -8,10 +8,10 @@ services:
       - "${BACKEND_PORT:-8000}:8000"
     environment:
       APP_NAME: "SmartRent API"
-      ENVIRONMENT: "production"
+      ENVIRONMENT: "${ENVIRONMENT:-development}"
       DATABASE_URL: "sqlite:////app/data/smartrent.db"
-      SECRET_KEY: "${SECRET_KEY:-smartrent-docker-secret-key-change-in-production-32chars}"
-      CORS_ORIGINS: '["http://localhost:3000","http://127.0.0.1:3000","http://localhost:5173","http://127.0.0.1:5173"]'
+      SECRET_KEY: "${SECRET_KEY:-smartrent-dev-secret-key-change-in-production-min-32-chars}"
+      CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:3000","http://127.0.0.1:3000","http://localhost:5173","http://127.0.0.1:5173"]}'
       UPLOAD_DIR: "/app/uploads"
     volumes:
       - smartrent_db:/app/data

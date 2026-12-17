@@ -317,7 +317,7 @@ export interface TenantCreatePayload {
   full_name: string;
   email: string;
   phone?: string | null;
-  password?: string | null;
+  password: string;
   id_card_number: string;
   id_card_front_url?: string | null;
   id_card_back_url?: string | null;
@@ -331,7 +331,6 @@ export interface TenantCreatePayload {
 export interface TenantCreateResult extends TenantItem {
   initial_credentials: {
     email: string;
-    password: string;
     role: UserRole;
   };
 }

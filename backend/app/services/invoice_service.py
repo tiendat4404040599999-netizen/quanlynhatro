@@ -1,6 +1,7 @@
 import calendar
 from datetime import date, datetime, timezone
 from decimal import Decimal
+import uuid
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
@@ -247,6 +248,13 @@ def generate_monthly_invoices(
     )
     readings_by_room = {r.room_id: r for r in readings}
 
+    month_prefix = f"INV-{year_str}{month_str}-"
+    used_codes = set(
+        db.scalars(
+            select(Invoice.invoice_code).where(Invoice.invoice_code.like(f"{month_prefix}%"))
+        ).all()
+    )
+
     created_invoices: list[Invoice] = []
     skipped_count = 0
     warnings: list[str] = []
@@ -295,10 +303,13 @@ def generate_monthly_invoices(
             total_amount = Decimal("0.00")
         total_amount = total_amount.quantize(Decimal("0.01"))
 
-        base_code = f"INV-{year_str}{month_str}-{room.room_number}"
+        base_code = f"{month_prefix}{room.room_number}"
         invoice_code = base_code
-        if db.scalar(select(Invoice.id).where(Invoice.invoice_code == invoice_code)) is not None:
+        if invoice_code in used_codes:
             invoice_code = f"{base_code}-{contract.id}"
+        while invoice_code in used_codes:
+            invoice_code = f"{base_code}-{contract.id}-{uuid.uuid4().hex[:4].upper()}"
+        used_codes.add(invoice_code)
 
         qr_url = build_vietqr_url(
             bank_bin=prop.bank_bin,

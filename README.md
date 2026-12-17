@@ -125,8 +125,15 @@ Yêu cầu đã cài Docker Desktop / Docker Engine:
 docker compose up --build -d
 ```
 
-- Ứng dụng Web (Frontend Nginx): `http://localhost:3000`
-- Backend API & Swagger UI: `http://localhost:8000/docs`
+*(Tùy chọn tạo dữ liệu mẫu demo cho lần đầu chạy local/testing — mặc định container không tự seed để đảm bảo an toàn khi deploy production):*
+
+```bash
+docker compose exec backend python -m app.utils.seed
+```
+
+- Ứng dụng Web (Frontend Nginx): `http://localhost:3000` (có thể đổi port qua biến `FRONTEND_PORT`)
+- Backend API & Swagger UI: `http://localhost:8000/docs` (có thể đổi port qua biến `BACKEND_PORT`)
+- Khi triển khai production thực tế, bắt buộc cấu hình `ENVIRONMENT=production` và `SECRET_KEY` ngẫu nhiên tối thiểu 32 ký tự.
 
 Dữ liệu SQLite (`/app/data/smartrent.db`) và file upload (`/app/uploads`) được lưu bền vững trong Docker volumes (`smartrent_db`, `smartrent_uploads`).
 

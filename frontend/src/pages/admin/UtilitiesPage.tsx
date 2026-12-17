@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, Camera, RefreshCw, Save } from "lucide-react";
 
-import { CurrencyDisplay, PageSkeleton, useToast } from "@/components/common";
+import { CurrencyDisplay, PageSkeleton, ProtectedMediaButton, useToast } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import { extractApiErrorMessage, resolveMediaUrl } from "@/services/api";
+import { extractApiErrorMessage } from "@/services/api";
 import { roomService } from "@/services/roomService";
 import { uploadService } from "@/services/uploadService";
 import { utilityService } from "@/services/utilityService";
@@ -431,14 +431,12 @@ export function UtilitiesPage() {
                           />
                         </label>
                         {row.meterImageUrl ? (
-                          <a
-                            href={resolveMediaUrl(row.meterImageUrl)}
-                            target="_blank"
-                            rel="noreferrer"
+                          <ProtectedMediaButton
+                            url={row.meterImageUrl}
                             className="text-[11px] font-medium text-emerald-700 underline"
                           >
                             Xem
-                          </a>
+                          </ProtectedMediaButton>
                         ) : null}
                       </div>
                     </td>
