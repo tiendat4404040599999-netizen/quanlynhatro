@@ -1,4 +1,9 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
+import hashlib
+import logging
+import secrets
+import smtplib
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -13,19 +18,24 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
-from app.models.user import RevokedToken, User
+from app.models.user import PasswordResetToken, RevokedToken, User
 from app.schemas.auth import (
     AccessTokenResponse,
     ChangePasswordRequest,
+    ForgotPasswordRequest,
     LoginRequest,
     LogoutRequest,
     RefreshTokenRequest,
+    ResetPasswordRequest,
     TokenResponse,
     UpdateProfileRequest,
     UserProfileOut,
 )
 from app.services.access_control import get_staff_assigned_property_ids
 from app.utils.audit import log_audit
+
+logger = logging.getLogger("smartrent.auth")
+RESET_TOKEN_EXPIRE_MINUTES = 15
 
 
 def build_user_profile(db: Session, user: User) -> UserProfileOut:
@@ -242,6 +252,117 @@ def logout_session(
         entity_type="users",
         entity_id=current_user.id,
         details={"revoked_refresh": bool(payload.refresh_token)},
+        ip_address=ip_address,
+    )
+    db.commit()
+
+
+def _hash_reset_token(raw_token: str) -> str:
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def _send_reset_email(recipient_email: str, reset_link: str) -> None:
+    if not settings.SMTP_HOST:
+        if settings.ENVIRONMENT.strip().lower() in {"development", "dev", "test", "testing"}:
+            logger.info("Password reset link for %s: %s", recipient_email, reset_link)
+        return
+
+    msg = EmailMessage()
+    msg["Subject"] = "SmartRent — Đặt lại mật khẩu tài khoản"
+    msg["From"] = settings.SMTP_FROM_EMAIL
+    msg["To"] = recipient_email
+    msg.set_content(
+        f"Bạn đã yêu cầu đặt lại mật khẩu SmartRent.\n"
+        f"Vui lòng truy cập liên kết sau (có hiệu lực trong {RESET_TOKEN_EXPIRE_MINUTES} phút):\n\n"
+        f"{reset_link}\n\n"
+        f"Nếu bạn không yêu cầu thao tác này, vui lòng bỏ qua email."
+    )
+    with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as smtp:
+        if settings.SMTP_USER and settings.SMTP_PASSWORD:
+            smtp.starttls()
+            smtp.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+        smtp.send_message(msg)
+
+
+def request_password_reset(
+    db: Session,
+    payload: ForgotPasswordRequest,
+    ip_address: str | None = None,
+) -> None:
+    user = db.scalar(select(User).where(User.email == payload.email))
+    if user is None or not user.is_active:
+        # Uniform silent success avoids email enumeration
+        return
+
+    now = datetime.now(timezone.utc)
+    prior_tokens = list(
+        db.scalars(
+            select(PasswordResetToken).where(
+                PasswordResetToken.user_id == user.id,
+                PasswordResetToken.used_at.is_(None),
+            )
+        ).all()
+    )
+    for old_token in prior_tokens:
+        old_token.used_at = now
+
+    raw_token = secrets.token_urlsafe(32)
+    db.add(
+        PasswordResetToken(
+            user_id=user.id,
+            token_hash=_hash_reset_token(raw_token),
+            expires_at=now + timedelta(minutes=RESET_TOKEN_EXPIRE_MINUTES),
+        )
+    )
+    log_audit(
+        db,
+        user=user,
+        action="REQUEST_PASSWORD_RESET",
+        entity_type="users",
+        entity_id=user.id,
+        details={"email": user.email},
+        ip_address=ip_address,
+    )
+    db.commit()
+
+    reset_link = f"{settings.FRONTEND_URL.rstrip('/')}/reset-password?token={raw_token}"
+    _send_reset_email(user.email, reset_link)
+
+
+def reset_password_with_token(
+    db: Session,
+    payload: ResetPasswordRequest,
+    ip_address: str | None = None,
+) -> None:
+    now = datetime.now(timezone.utc)
+    token_hash = _hash_reset_token(payload.token.strip())
+    record = db.scalar(
+        select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash)
+    )
+    if record is None or record.used_at is not None:
+        raise BadRequestException("Liên kết đặt lại mật khẩu không hợp lệ hoặc đã được sử dụng")
+
+    expires_at = (
+        record.expires_at
+        if record.expires_at.tzinfo is not None
+        else record.expires_at.replace(tzinfo=timezone.utc)
+    )
+    if expires_at < now:
+        raise BadRequestException("Liên kết đặt lại mật khẩu đã hết hạn, vui lòng yêu cầu lại")
+
+    user = db.get(User, record.user_id)
+    if user is None or not user.is_active:
+        raise BadRequestException("Tài khoản không tồn tại hoặc đã bị khóa")
+
+    user.password_hash = hash_password(payload.new_password)
+    record.used_at = now
+    log_audit(
+        db,
+        user=user,
+        action="RESET_PASSWORD",
+        entity_type="users",
+        entity_id=user.id,
+        details={"method": "reset_token"},
         ip_address=ip_address,
     )
     db.commit()

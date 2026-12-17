@@ -4,10 +4,10 @@ import { Kanban, List, RefreshCw, Star, UserCheck, Wrench } from "lucide-react";
 import {
   DataTable,
   type DataTableColumn,
+  ImageLightboxModal,
   Modal,
   PageSkeleton,
   ProtectedImage,
-  ProtectedMediaButton,
   StatusBadge,
   useToast,
 } from "@/components/common";
@@ -60,6 +60,7 @@ export function AdminTicketsPage() {
 
   // Detail & Process Modal
   const [activeTicket, setActiveTicket] = useState<TicketSummaryItem | null>(null);
+  const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null);
   const [processForm, setProcessForm] = useState({
     assigned_to: "",
     status: "IN_PROGRESS" as TicketStatus,
@@ -466,17 +467,19 @@ export function AdminTicketsPage() {
               {activeTicket.images_json.length > 0 ? (
                 <div className="grid grid-cols-3 gap-2 pt-2">
                   {activeTicket.images_json.map((imgUrl, idx) => (
-                    <ProtectedMediaButton
+                    <button
                       key={idx}
-                      url={imgUrl}
-                      className="block overflow-hidden rounded-lg border border-border bg-white"
+                      type="button"
+                      onClick={() => setLightboxImageUrl(imgUrl)}
+                      className="block overflow-hidden rounded-lg border border-border bg-white transition-opacity hover:opacity-90"
+                      title="Bấm để phóng to"
                     >
                       <ProtectedImage
                         src={imgUrl}
                         alt={`Ảnh hiện trường ${idx + 1}`}
                         className="h-24 w-full object-cover"
                       />
-                    </ProtectedMediaButton>
+                    </button>
                   ))}
                 </div>
               ) : null}
@@ -603,6 +606,13 @@ export function AdminTicketsPage() {
           </form>
         ) : null}
       </Modal>
+
+      <ImageLightboxModal
+        open={lightboxImageUrl !== null}
+        imageUrl={lightboxImageUrl}
+        title="Ảnh hiện trường sự cố"
+        onClose={() => setLightboxImageUrl(null)}
+      />
     </div>
   );
 }

@@ -1,8 +1,14 @@
 import { useState } from "react";
-import { Bell, Building2, FileText, Home, LogOut, Receipt, Wrench } from "lucide-react";
+import { Bell, Building2, FileText, Home, KeyRound, LogOut, Receipt, Wrench } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
-import { ConfirmDialog, NotificationDropdown, StatusBadge, useToast } from "@/components/common";
+import {
+  AccountSettingsModal,
+  ConfirmDialog,
+  NotificationDropdown,
+  StatusBadge,
+  useToast,
+} from "@/components/common";
 import { useAuth } from "@/stores/authStore";
 import { cn } from "@/utils/cn";
 
@@ -19,6 +25,7 @@ export function TenantLayout() {
   const navigate = useNavigate();
   const toast = useToast();
   const [unreadCount, setUnreadCount] = useState(0);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   const handleConfirmLogout = () => {
@@ -32,7 +39,7 @@ export function TenantLayout() {
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       {/* Top Header (Desktop + Mobile Compact) */}
       <header className="no-print sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur-xs">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white">
               <Building2 className="h-5 w-5" aria-hidden="true" />
@@ -76,12 +83,20 @@ export function TenantLayout() {
           <div className="flex items-center gap-2">
             <NotificationDropdown onUnreadCountChange={setUnreadCount} />
 
-            <div className="hidden items-center gap-2 rounded-lg border border-border bg-slate-50/70 px-2.5 py-1 sm:flex">
-              <span className="max-w-[130px] truncate text-xs font-semibold text-foreground">
+            <button
+              type="button"
+              onClick={() => setAccountModalOpen(true)}
+              title="Hồ sơ & Đổi mật khẩu"
+              className="flex h-9 items-center gap-2 rounded-lg border border-border bg-slate-50/70 px-2.5 py-1 transition-colors hover:border-indigo-300 hover:bg-indigo-50/50"
+            >
+              <KeyRound className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+              <span className="hidden max-w-[130px] truncate text-xs font-semibold text-foreground sm:inline">
                 {user?.full_name}
               </span>
-              <StatusBadge status="TENANT" showDot={false} />
-            </div>
+              <span className="hidden sm:inline">
+                <StatusBadge status="TENANT" showDot={false} />
+              </span>
+            </button>
 
             <button
               type="button"
@@ -97,7 +112,7 @@ export function TenantLayout() {
       </header>
 
       {/* Main Content with bottom safe padding for mobile nav */}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-6 sm:px-6 md:pb-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-6 sm:px-6 md:pb-8">
         <Outlet />
       </main>
 
@@ -133,6 +148,11 @@ export function TenantLayout() {
           );
         })}
       </nav>
+
+      <AccountSettingsModal
+        open={accountModalOpen}
+        onClose={() => setAccountModalOpen(false)}
+      />
 
       <ConfirmDialog
         open={logoutConfirmOpen}

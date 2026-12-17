@@ -218,9 +218,17 @@ export function LoginPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="password" className="block text-sm font-medium text-foreground">
-                  Mật khẩu
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="password" className="block text-sm font-medium text-foreground">
+                    Mật khẩu
+                  </label>
+                  <Link
+                    to="/forgot-password"
+                    className="text-xs font-medium text-indigo-600 underline-offset-4 hover:underline"
+                  >
+                    Quên mật khẩu?
+                  </Link>
+                </div>
                 <div className="relative">
                   <input
                     id="password"

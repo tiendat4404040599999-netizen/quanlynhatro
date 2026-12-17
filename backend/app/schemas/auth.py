@@ -45,6 +45,15 @@ class ChangePasswordRequest(BaseModel):
     new_password: str = Field(min_length=6, max_length=128)
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: NormalizedEmail = Field(examples=["chutro@smartrent.vn"])
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=256)
+    new_password: str = Field(min_length=6, max_length=128)
+
+
 class UserProfileOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

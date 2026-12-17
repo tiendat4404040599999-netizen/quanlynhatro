@@ -287,3 +287,75 @@ def test_get_contracts_does_not_mutate_db_on_read(
         assert reloaded is not None
         assert reloaded.status.value == "ACTIVE"
         assert reloaded.updated_at == original_updated_at
+
+
+def test_forgot_and_reset_password_single_use_flow(
+    sec_ctx: tuple[TestClient, sessionmaker],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, session_factory = sec_ctx
+    captured_links: list[str] = []
+
+    from app.services import auth_service
+
+    monkeypatch.setattr(
+        auth_service,
+        "_send_reset_email",
+        lambda _email, link: captured_links.append(link),
+    )
+
+    # Nonexistent email returns uniform 200 without leaking existence or sending email
+    ghost_resp = client.post(
+        "/api/v1/auth/forgot-password",
+        json={"email": "khongtontai@smartrent.vn"},
+    )
+    assert ghost_resp.status_code == 200
+    assert ghost_resp.json()["data"]["sent"] is True
+    assert len(captured_links) == 0
+
+    # Valid email triggers reset token creation (stored hashed in DB)
+    ok_resp = client.post(
+        "/api/v1/auth/forgot-password",
+        json={"email": "khachthue1@smartrent.vn"},
+    )
+    assert ok_resp.status_code == 200
+    assert len(captured_links) == 1
+    raw_token = captured_links[0].split("token=")[-1]
+
+    # DB must NOT store raw token plaintext
+    from app.models.user import PasswordResetToken
+
+    with session_factory() as db:
+        stored = db.scalar(select(PasswordResetToken))
+        assert stored is not None
+        assert stored.token_hash != raw_token
+
+    # Reset password succeeds
+    reset_resp = client.post(
+        "/api/v1/auth/reset-password",
+        json={"token": raw_token, "new_password": "NewStrongPass#2026"},
+    )
+    assert reset_resp.status_code == 200, reset_resp.text
+
+    # Reusing the same single-use token must fail with 400
+    reuse_resp = client.post(
+        "/api/v1/auth/reset-password",
+        json={"token": raw_token, "new_password": "AnotherPass#2026"},
+    )
+    assert reuse_resp.status_code == 400
+
+    # Old password fails, new password succeeds
+    assert (
+        client.post(
+            "/api/v1/auth/login",
+            json={"email": "khachthue1@smartrent.vn", "password": "123456"},
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(
+            "/api/v1/auth/login",
+            json={"email": "khachthue1@smartrent.vn", "password": "NewStrongPass#2026"},
+        ).status_code
+        == 200
+    )

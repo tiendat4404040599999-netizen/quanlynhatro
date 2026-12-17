@@ -36,6 +36,13 @@ class Settings(BaseSettings):
     ]
     UPLOAD_DIR: str = "uploads"
 
+    FRONTEND_URL: str = "http://localhost:5173"
+    SMTP_HOST: str | None = None
+    SMTP_PORT: int = 587
+    SMTP_USER: str | None = None
+    SMTP_PASSWORD: str | None = None
+    SMTP_FROM_EMAIL: str = "no-reply@smartrent.vn"
+
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":
         env_lower = self.ENVIRONMENT.strip().lower()

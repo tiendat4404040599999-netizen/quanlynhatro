@@ -7,6 +7,7 @@ import {
   FileText,
   Gauge,
   History,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -21,7 +22,13 @@ import {
 } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
-import { ConfirmDialog, NotificationDropdown, StatusBadge, useToast } from "@/components/common";
+import {
+  AccountSettingsModal,
+  ConfirmDialog,
+  NotificationDropdown,
+  StatusBadge,
+  useToast,
+} from "@/components/common";
 import { useAuth } from "@/stores/authStore";
 import { cn } from "@/utils/cn";
 
@@ -80,6 +87,7 @@ export function AdminLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement>(null);
 
@@ -328,7 +336,18 @@ export function AdminLayout() {
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">{user?.email}</p>
                   </div>
 
-                  <div className="p-1.5">
+                  <div className="space-y-1 p-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountOpen(false);
+                        setAccountModalOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
+                    >
+                      <KeyRound className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                      <span>Hồ sơ & Đổi mật khẩu</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -347,10 +366,15 @@ export function AdminLayout() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+        <main className="w-full flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <Outlet />
         </main>
       </div>
+
+      <AccountSettingsModal
+        open={accountModalOpen}
+        onClose={() => setAccountModalOpen(false)}
+      />
 
       <ConfirmDialog
         open={logoutConfirmOpen}

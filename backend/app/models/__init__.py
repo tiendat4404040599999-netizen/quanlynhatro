@@ -20,7 +20,7 @@ from app.models.enums import (
 from app.models.property import Asset, Property, Room, StaffAssignment
 from app.models.tenant import Contract, Tenant
 from app.models.ticket import SupportTicket
-from app.models.user import AuditLog, Notification, RevokedToken, User
+from app.models.user import AuditLog, Notification, PasswordResetToken, RevokedToken, User
 
 __all__ = [
     "Asset",
@@ -36,6 +36,7 @@ __all__ = [
     "InvoiceStatus",
     "Notification",
     "NotificationType",
+    "PasswordResetToken",
     "Property",
     "RevokedToken",
     "Room",

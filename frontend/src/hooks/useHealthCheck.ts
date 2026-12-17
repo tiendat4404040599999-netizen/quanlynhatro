@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { extractApiErrorMessage } from "@/services/apiClient";
+import { extractApiErrorMessage } from "@/services/api";
 import { healthService } from "@/services/healthService";
 import type { HealthStatusData } from "@/types/health";
 

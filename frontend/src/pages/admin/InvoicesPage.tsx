@@ -5,9 +5,9 @@ import {
   CurrencyDisplay,
   DataTable,
   type DataTableColumn,
+  ImageLightboxModal,
   Modal,
   ProtectedImage,
-  ProtectedMediaButton,
   StatusBadge,
   useToast,
 } from "@/components/common";
@@ -56,6 +56,7 @@ export function InvoicesPage() {
 
   // Invoice Detail + Confirm Payment Modal
   const [detailInvoice, setDetailInvoice] = useState<InvoiceItem | null>(null);
+  const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null);
   const [payAmount, setPayAmount] = useState<number>(0);
   const [payNote, setPayNote] = useState("");
   const [confirmingPay, setConfirmingPay] = useState(false);
@@ -579,16 +580,21 @@ export function InvoicesPage() {
                     <p className="text-xs font-semibold text-indigo-900">
                       Ảnh biên lai khách thuê đã nộp
                     </p>
-                    <ProtectedMediaButton
-                      url={detailInvoice.payment_proof_url}
-                      className="block w-full"
+                    <button
+                      type="button"
+                      onClick={() => setLightboxImageUrl(detailInvoice.payment_proof_url)}
+                      className="group relative block w-full overflow-hidden rounded-lg border border-border bg-white transition-opacity hover:opacity-95"
+                      title="Bấm để phóng to ảnh biên lai"
                     >
                       <ProtectedImage
                         src={detailInvoice.payment_proof_url}
                         alt="Biên lai thanh toán"
-                        className="max-h-40 w-full rounded-lg border border-border bg-white object-contain"
+                        className="max-h-40 w-full object-contain"
                       />
-                    </ProtectedMediaButton>
+                      <span className="mt-1 block pb-1 text-[11px] font-medium text-indigo-700 group-hover:underline">
+                        Bấm vào ảnh để phóng to
+                      </span>
+                    </button>
                   </div>
                 ) : null}
               </div>
@@ -654,6 +660,13 @@ export function InvoicesPage() {
           </div>
         ) : null}
       </Modal>
+
+      <ImageLightboxModal
+        open={lightboxImageUrl !== null}
+        imageUrl={lightboxImageUrl}
+        title="Ảnh biên lai thanh toán"
+        onClose={() => setLightboxImageUrl(null)}
+      />
     </div>
   );
 }

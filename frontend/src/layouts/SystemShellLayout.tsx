@@ -1,17 +1,17 @@
 import { Activity, Building2, ExternalLink, Home } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
 
-import { BACKEND_DOCS_URL } from "@/services/apiClient";
-import { useAppStore } from "@/stores/appStore";
+import { BACKEND_DOCS_URL } from "@/services/api";
+import { useAuth } from "@/stores/authStore";
 import { cn } from "@/utils/cn";
 
 export function SystemShellLayout() {
-  const { activeRole, setActiveRole } = useAppStore();
+  const { user } = useAuth();
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-primary-foreground">
               <Building2 className="h-5 w-5" aria-hidden="true" />
@@ -67,30 +67,21 @@ export function SystemShellLayout() {
             </a>
           </nav>
 
-          <div className="flex items-center gap-2">
-            <label htmlFor="role-preview-select" className="text-xs font-medium text-muted-foreground">
-              Vai trò xem trước
-            </label>
-            <select
-              id="role-preview-select"
-              value={activeRole}
-              onChange={(e) => setActiveRole(e.target.value as "LANDLORD" | "STAFF" | "TENANT")}
-              className="h-8 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-            >
-              <option value="LANDLORD">LANDLORD (Chủ trọ)</option>
-              <option value="STAFF">STAFF (Nhân viên)</option>
-              <option value="TENANT">TENANT (Khách thuê)</option>
-            </select>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span>Phiên hiện tại:</span>
+            <span className="rounded-md border border-border bg-muted px-2 py-0.5 font-mono font-semibold text-foreground">
+              {user?.role ?? "GUEST"}
+            </span>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
         <Outlet />
       </main>
 
       <footer className="border-t border-border bg-card">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-muted-foreground sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-muted-foreground sm:px-6">
           <span>SmartRent Monorepo Foundation — FastAPI + SQLAlchemy 2.0 + React 18</span>
           <span className="font-mono">API v1 (/api/v1/health)</span>
         </div>

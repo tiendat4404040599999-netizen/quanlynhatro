@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 
+import { Modal } from "@/components/common/Modal";
 import { api } from "@/services/api";
 import { cn } from "@/utils/cn";
 
@@ -88,31 +89,30 @@ export function ProtectedImage({
   return <img src={resolvedSrc} alt={alt} className={className} {...rest} />;
 }
 
-interface ProtectedMediaButtonProps {
-  url: string;
-  className?: string;
-  children: React.ReactNode;
+interface ImageLightboxModalProps {
+  open: boolean;
+  imageUrl: string | null;
+  title?: string;
+  onClose: () => void;
 }
 
-export function ProtectedMediaButton({ url, className, children }: ProtectedMediaButtonProps) {
-  const handleOpen = async () => {
-    if (isExternalUrl(url)) {
-      window.open(url, "_blank", "noopener,noreferrer");
-      return;
-    }
-    try {
-      const res = await api.get<Blob>(toProtectedApiPath(url), { responseType: "blob" });
-      const blobUrl = URL.createObjectURL(res.data);
-      window.open(blobUrl, "_blank", "noopener,noreferrer");
-      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-    } catch {
-      // Handled gracefully if missing or forbidden
-    }
-  };
-
+export function ImageLightboxModal({
+  open,
+  imageUrl,
+  title = "Xem chi tiết hình ảnh",
+  onClose,
+}: ImageLightboxModalProps) {
   return (
-    <button type="button" onClick={() => void handleOpen()} className={className}>
-      {children}
-    </button>
+    <Modal open={open && Boolean(imageUrl)} onClose={onClose} size="xl" title={title}>
+      {imageUrl ? (
+        <div className="flex items-center justify-center rounded-xl bg-slate-950/5 p-2">
+          <ProtectedImage
+            src={imageUrl}
+            alt={title}
+            className="max-h-[75vh] w-auto max-w-full rounded-lg object-contain"
+          />
+        </div>
+      ) : null}
+    </Modal>
   );
 }

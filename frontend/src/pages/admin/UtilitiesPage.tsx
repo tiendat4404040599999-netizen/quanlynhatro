@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, Camera, RefreshCw, Save } from "lucide-react";
 
-import { CurrencyDisplay, PageSkeleton, ProtectedMediaButton, useToast } from "@/components/common";
+import {
+  CurrencyDisplay,
+  ImageLightboxModal,
+  PageSkeleton,
+  useToast,
+} from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { extractApiErrorMessage } from "@/services/api";
 import { roomService } from "@/services/roomService";
@@ -41,6 +46,7 @@ export function UtilitiesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [savingAll, setSavingAll] = useState(false);
   const [uploadingRoomId, setUploadingRoomId] = useState<number | null>(null);
+  const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (selectedPropertyId !== null && selectedPropertyId !== activePropertyId) {
@@ -431,12 +437,13 @@ export function UtilitiesPage() {
                           />
                         </label>
                         {row.meterImageUrl ? (
-                          <ProtectedMediaButton
-                            url={row.meterImageUrl}
+                          <button
+                            type="button"
+                            onClick={() => setLightboxImageUrl(row.meterImageUrl)}
                             className="text-[11px] font-medium text-emerald-700 underline"
                           >
-                            Xem
-                          </ProtectedMediaButton>
+                            Xem ảnh
+                          </button>
                         ) : null}
                       </div>
                     </td>
@@ -447,6 +454,13 @@ export function UtilitiesPage() {
           </table>
         </div>
       </div>
+
+      <ImageLightboxModal
+        open={lightboxImageUrl !== null}
+        imageUrl={lightboxImageUrl}
+        title="Ảnh chỉ số công tơ điện nước"
+        onClose={() => setLightboxImageUrl(null)}
+      />
     </div>
   );
 }

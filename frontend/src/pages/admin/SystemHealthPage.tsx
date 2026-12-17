@@ -15,8 +15,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useHealthCheck } from "@/hooks/useHealthCheck";
-import { API_BASE_URL, BACKEND_DOCS_URL } from "@/services/apiClient";
-import { useAppStore } from "@/stores/appStore";
+import { API_URL, BACKEND_DOCS_URL } from "@/services/api";
+import { useAuth } from "@/stores/authStore";
 import { formatDateTimeVN } from "@/utils/formatters";
 
 const RBAC_ROLES = [
@@ -73,7 +73,7 @@ const CORE_MODULES = [
 export function SystemHealthPage() {
   const { status, data, serverMessage, latencyMs, errorMessage, lastCheckedAt, refetch } =
     useHealthCheck();
-  const { activeRole } = useAppStore();
+  const { user } = useAuth();
 
   const isLoading = status === "loading";
 
@@ -87,14 +87,14 @@ export function SystemHealthPage() {
           <p className="max-w-2xl text-sm text-muted-foreground">
             Xác minh kết nối thời gian thực giữa ứng dụng React 18 và máy chủ FastAPI tại{" "}
             <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-              {API_BASE_URL}/health
+              {API_URL}/health
             </code>
             .
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <Badge variant="outline">Chế độ xem: {activeRole}</Badge>
+          <Badge variant="outline">Vai trò: {user?.role ?? "Chưa đăng nhập"}</Badge>
           <Button onClick={() => void refetch()} disabled={isLoading}>
             <RefreshCw
               className={isLoading ? "h-4 w-4 animate-spin" : "h-4 w-4"}
